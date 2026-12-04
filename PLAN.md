@@ -2,13 +2,13 @@
 
 ## 1. Overview
 
-We will build one React Native app with two roles: Customer and Driver. A customer chooses products, places an order and pays with Stripe in test mode. A driver receives the delivery, picks it up and delivers it. While the order is on the way, the customer follows the driver on a map.
+We will build one React Native app with two roles: Customer and Driver. A customer chooses products, places an order and pays with Stripe in test mode. A driver receives the delivery, picks it up and delivers it. While the order is on the way, the customer follows the driver on a map. The screens, their states and their messages are described in [UX.md](UX.md).
 
 ### 1.1 Technology
 
 | Area | Choice |
 |---|---|
-| Mobile app | React Native with Expo and TypeScript. The app runs as a development build, not in Expo Go, because it contains its own native code. |
+| Mobile app | React Native with Expo and TypeScript. The app runs as a development build, not in Expo Go, because it contains its own native code. Reviewers receive a release build of the Android app as an APK, with the JavaScript bundled inside, so it runs without a development server. |
 | Backend | Supabase on the Free plan: Postgres with Row Level Security (RLS), Auth, Realtime, Edge Functions, Storage, pg_cron and pg_net. |
 | Payments | Stripe in test mode. The app uses Stripe's PaymentSheet to collect card details. |
 | Push notifications | Firebase Cloud Messaging (FCM), called directly from an Edge Function. |
@@ -22,12 +22,12 @@ The following Edge Functions run on Supabase:
 
 | Function | Called by | Purpose |
 |---|---|---|
-| `create-order` | Customer app | Checks the cart and the drop-off point, calculates the price and the delivery fee, creates the order and creates the Stripe PaymentIntent. |
-| `sync-payment` | Customer app | Asks Stripe for the current state of a payment when Stripe's webhook is late. |
+| `create-order` | Customer app | Checks the cart and the drop-off point, calculates the price and the delivery fee, creates the order and creates the Stripe PaymentIntent. Returns the order's amounts and the PaymentIntent's client secret. |
+| `sync-payment` | Customer app | Asks Stripe for the current state of an order's payment, and confirms the order if the payment has succeeded. The app calls it when Stripe's webhook is late, when the customer asks to check again, and before paying for an existing unpaid order. For an order that can still be paid, it returns the PaymentIntent's client secret. |
 | `cancel-order` | Customer app | Cancels an order and refunds the payment when needed. |
 | `stripe-webhook` | Stripe | Receives payment and refund events from Stripe. |
-| `expire-orders` | pg_cron, every 5 minutes | Expires orders that have stayed unpaid for too long. |
-| `send-push` | Database trigger, through pg_net | Sends push notifications to drivers. |
+| `expire-orders` | pg_cron, every 5 minutes | Expires orders that have stayed unpaid for 30 minutes. |
+| `send-push` | Database trigger, through pg_net | Sends push notifications to drivers' Android devices. |
 
 The following database functions hold the rules that must be applied inside a single transaction:
 
@@ -83,12 +83,12 @@ Supabase's documentation shows the hook reading tables, but it does not show the
 | `profiles` | One row per user: role, first and last name, phone number, and, for drivers, whether they are online. | The user's own row. | Only the backend (the seed script). A driver changes their online status only through `set_online()`. |
 | `products` | The product list: name, description, price in cents, image link, and whether the product is available. | Any signed-in user. | Only the backend. |
 | `store` | The single store: name, address and location. | Any signed-in user. | Only the backend. |
-| `orders` | One row per order: customer, status, item total, delivery distance, delivery fee, total, drop-off location and note, and timestamps. | The customer who placed the order. | Only Edge Functions. |
+| `orders` | One row per order: customer, status, item total, delivery distance, delivery fee, total, drop-off location, note (at most 200 characters), and timestamps. | The customer who placed the order. | Only Edge Functions. |
 | `order_items` | The products in each order, with the quantity and the unit price at the time of ordering. | The customer who placed the order, and the driver assigned to its delivery. | Only Edge Functions. |
 | `payments` | One row per order: Stripe PaymentIntent id, amount, currency, payment status and refund status. | The customer who placed the order. | Only Edge Functions. |
-| `deliveries` | One row per paid order: the assigned driver, status and timestamps, plus a copy of the drop-off location and note, the customer's first name and the driver's first name. | The customer who placed the order, and the assigned driver. | The backend creates and assigns deliveries. The assigned driver changes the status only through `advance_delivery()`. |
+| `deliveries` | One row per paid order: the order id, the assigned driver, status and timestamps, plus a copy of the drop-off location and note, the customer's first name and the driver's first name. | The customer who placed the order, and the assigned driver. | The backend creates and assigns deliveries. The assigned driver changes the status only through `advance_delivery()`. |
 | `driver_locations` | The latest position of each driver and the time it was recorded. | The driver, and each customer whose order the driver is currently carrying. | The driver, for their own row only, and only while carrying an order. |
-| `push_tokens` | The FCM token of each device a user has signed in on. | The user who owns the token. | The user who owns the token, who can add or remove it. |
+| `push_tokens` | The FCM token of each Android device a driver has signed in on. Customers' devices and iOS devices do not register tokens. | The driver who owns the token. | The driver who owns the token, who can add or remove it. Customers cannot add tokens. |
 | `stripe_events` (private) | The ids of Stripe events that have already been processed. | Nobody, through the API. | Only `stripe-webhook`. |
 | `auth_challenges` (private) | Challenges created by `begin_second_factor()`. | Nobody, through the API. | `begin_second_factor()` and the hook. |
 | `two_factor_sessions` (private) | Sessions that have completed both sign-in steps. | Nobody, through the API. | Only the hook. |
@@ -100,7 +100,7 @@ Drivers never read the `orders` table or customer profiles. The `deliveries` row
 ### 3.3 Statuses
 
 - **Order:** `pending_payment` becomes `paid` when the payment is confirmed. An order can also become `cancelled` (by the customer) or `expired` (unpaid for 30 minutes).
-- **Payment:** the payment status follows the status of the Stripe PaymentIntent. The refund status is `none`, `pending`, `succeeded` or `failed`.
+- **Payment:** the payment status follows the status of the Stripe PaymentIntent. The refund status is `none`, `pending`, `succeeded` or `failed`. The payment status and the order status change in the same transaction, so an order that is still `pending_payment` can have a payment status of `succeeded` only when the payment did not match the order. The app shows such an order as "Payment under review" (Section 4.3).
 - **Delivery:** `unassigned`, then `assigned`, then `picked_up`, then `delivered`. A delivery can become `cancelled` only before it is picked up.
 
 ## 4. How the money moves
@@ -115,32 +115,35 @@ The app shows the delivery fee in the cart using the same formula, but the serve
 
 ### 4.2 Steps
 
-1. **Place the order.** The app sends the product ids, quantities, drop-off location, note, and a new order id generated by the app to `create-order`. The function checks that the caller is a customer, that every product exists and is available, that the quantities are within the limits, and that the drop-off point is within 15 km of the store. It reads the prices from the database, calculates the delivery fee from the distance, saves the order as `pending_payment`, and creates a Stripe PaymentIntent for the total. The order id is stored in the PaymentIntent's metadata and is also used as the idempotency key. The function returns the PaymentIntent's client secret to the app. If the same order id is sent again, the function returns the existing order instead of creating a new one.
+1. **Place the order.** The app sends the product ids, quantities, drop-off location, note, and a new order id generated by the app to `create-order`. The app keeps the same order id when the customer retries after an error, until the cart or the drop-off point changes. The function checks that the caller is a customer, that every product exists and is available, that the quantities are within the limits, that the drop-off point is within 15 km of the store, and that the note is at most 200 characters. It reads the prices from the database, calculates the delivery fee from the distance, saves the order as `pending_payment`, and creates a Stripe PaymentIntent for the total. The order id is stored in the PaymentIntent's metadata and is also used as the idempotency key. The function returns the order's item total, delivery distance, delivery fee and total, together with the PaymentIntent's client secret. If the same order id is sent again, the function returns the existing order instead of creating a new one. If the total differs from the total that the app showed in the cart, the app shows the new total and asks the customer to confirm before it opens PaymentSheet.
 2. **Pay.** The app opens Stripe's PaymentSheet with the client secret. The customer enters a card, and PaymentSheet handles 3-D Secure if the card requires it. Card details go directly from the app to Stripe and never pass through our servers.
 3. **Wait for confirmation.** The app shows "Confirming payment" and watches the order through Realtime. The app does not treat PaymentSheet's success result as proof of payment.
-4. **Confirm on the server.** Stripe sends a `payment_intent.succeeded` event to `stripe-webhook`. The function verifies Stripe's signature, then checks that the amount, currency and order id match the order. In a single database transaction, it records the event id, changes the order from `pending_payment` to `paid` (only if it is still `pending_payment`), creates the delivery and assigns a driver. The order is confirmed only at this point.
-5. **Handle a late webhook.** If the order is still unconfirmed after about 20 seconds, the app calls `sync-payment`. This function retrieves the PaymentIntent from Stripe on the server and, if the payment has succeeded, applies exactly the same confirmation as step 4. This matters in test mode, where Stripe retries a failed webhook delivery only three times over a few hours.
-6. **Cancel.** The customer can cancel an order through `cancel-order`:
-   - If the order is unpaid, the function cancels the PaymentIntent and marks the order `cancelled`. If Stripe reports that the payment has already succeeded, the function refunds it instead.
+4. **Confirm on the server.** Stripe sends a `payment_intent.succeeded` event to `stripe-webhook`. The function verifies Stripe's signature, then checks that the amount, currency and order id match the order. In a single database transaction, it records the event id, records the payment status, changes the order from `pending_payment` to `paid` (only if it is still `pending_payment`), creates the delivery and assigns a driver. The order is confirmed only at this point. If the amount, currency or order id does not match, the function records the event id and the payment status and logs the case for review, but does not confirm the order (Section 4.3).
+5. **Handle a late webhook.** If the order is still unconfirmed after about 20 seconds, the app calls `sync-payment`. This function retrieves the PaymentIntent from Stripe on the server and, if the payment has succeeded, applies exactly the same checks and confirmation as step 4. If the order is still unconfirmed after about 60 seconds, the app tells the customer that the order will update on its own, and offers a "Check again" button, which calls `sync-payment` again. This matters in test mode, where Stripe retries a failed webhook delivery only three times over a few hours.
+6. **Pay later.** If the customer closes PaymentSheet, or the card is declined, the order stays `pending_payment`, and the customer can pay for it later from the order screen. Before opening PaymentSheet again, the app calls `sync-payment`. If the payment has already succeeded, the function confirms the order as in step 4, and the app does not open PaymentSheet. Otherwise, the function returns the client secret of the order's existing PaymentIntent, and the app opens PaymentSheet with it. The function returns a client secret only for the caller's own order, only while the order is `pending_payment`, and only within 30 minutes of its creation. The app stops offering payment once 30 minutes have passed, even if `expire-orders` has not run yet.
+7. **Cancel.** The customer can cancel an order through `cancel-order`:
+   - If the order is unpaid, the function cancels the PaymentIntent and marks the order `cancelled`. If Stripe reports that the payment has already succeeded, for example on an order under review, the function refunds the payment instead of cancelling the PaymentIntent, marks the order `cancelled`, and sets the refund status to `pending`.
    - If the order is paid and the driver has not picked it up, the function cancels the delivery with an update that succeeds only while the delivery has not been picked up. It then marks the order `cancelled`, sets the refund status to `pending`, and asks Stripe for a full refund, using the order id as the idempotency key. Stripe's `charge.refunded` event sets the refund status to `succeeded`, and its `refund.failed` event sets it to `failed`.
    - If the driver has already picked up the order, the cancellation is refused.
-7. **Expire unpaid orders.** Every 5 minutes, pg_cron calls `expire-orders`. Orders that have been unpaid for 30 minutes have their PaymentIntent cancelled and are marked `expired`.
+8. **Expire unpaid orders.** Every 5 minutes, pg_cron calls `expire-orders`. Orders that have been unpaid for 30 minutes have their PaymentIntent cancelled and are marked `expired`. Orders whose payment is under review (Section 4.3) are left unchanged.
 
 ### 4.3 What can go wrong
 
 | Problem | How the plan handles it |
 |---|---|
 | A modified app sends wrong prices, quantities or delivery fees. | The server ignores any prices or fees sent by the app. It calculates item prices from the database and the delivery fee from the drop-off point. Each product is limited to between 1 and 10 units, and each order to 20 units in total. Drop-off points more than 15 km from the store are refused. |
-| The customer taps "Place order" twice, or the network repeats the request. | The order id generated by the app makes the request safe to repeat. A second request returns the same order and the same PaymentIntent. |
+| The customer taps the order button twice, or the network repeats the request. | The order id generated by the app makes the request safe to repeat, and the app keeps the same order id for retries. A second request returns the same order and the same PaymentIntent. |
+| The server's total differs from the total shown in the cart, for example because a price changed. | The app shows the new total and asks the customer before opening PaymentSheet (step 1). |
 | A customer creates many unpaid orders. | A customer can have at most 3 unpaid orders at a time. Unpaid orders also expire after 30 minutes. |
 | Someone sends a fake webhook. | The webhook verifies Stripe's signature and rejects any request that fails the check. The signature is the only access control on this endpoint, because Stripe cannot send a Supabase sign-in token. |
 | Stripe sends the same event more than once. | Processed event ids are stored in the same transaction as the change they cause, so a repeated event has no effect. |
 | Stripe sends events out of order. | Every change first checks the current status, so an older event cannot undo a newer state. |
-| The webhook is late or never arrives. | The app calls `sync-payment`, which asks Stripe directly (step 5). |
-| A payment succeeds after the order was cancelled or expired. | The order is no longer `pending_payment`, so the webhook refunds the payment automatically. |
+| The webhook is late or never arrives. | After about 20 seconds, the app calls `sync-payment`, which asks Stripe directly. The customer can also tap "Check again" to repeat the check (step 5). |
+| The customer reopens payment for an order that is already paid. | The app calls `sync-payment` before opening PaymentSheet again. The order is confirmed, and no payment form is shown (step 6). |
+| A payment succeeds after the order was cancelled or expired. | The order is no longer `pending_payment`, so the webhook refunds the payment automatically and sets the refund status to `pending`. The customer sees the refund on the order. |
 | The customer cancels at the same moment the driver marks the order picked up. | Both actions are conditional updates on the same delivery row, so only one of them succeeds. The other receives a clear error. |
-| The card is declined, or 3-D Secure fails. | The PaymentIntent stays open, and the customer can try again until the order expires. |
-| The amount paid does not match the order total. | The order is not confirmed, and the case is logged for review. |
+| The card is declined, or 3-D Secure fails. | The PaymentIntent stays open. The customer can try again in PaymentSheet, or later from the order screen, until the order expires (step 6). |
+| The amount paid does not match the order total. | The order is not confirmed, and the case is logged for review. The payment status is recorded as `succeeded` while the order stays `pending_payment`, so the app shows the order as "Payment under review". The customer can cancel the order for a full refund, and `expire-orders` does not expire it. |
 | A refund fails. | The order shows "Refund failed", and the case is logged for follow-up. |
 | Stripe is unavailable when the order is created. | The order is not created, and the app shows an error. Retrying with the same order id is safe. |
 | A live Stripe key is configured by mistake. | The functions refuse to run unless the secret key starts with `sk_test_`. |
@@ -153,7 +156,7 @@ The app shows the delivery fee in the cart using the same formula, but the serve
 
 When a payment is confirmed, `assign_delivery()` gives the delivery to the online driver with the fewest active deliveries. The function takes a lock first, so two deliveries confirmed at the same moment are assigned one after the other. If no driver is online, the delivery stays `unassigned`. When a driver goes online, waiting deliveries are assigned, oldest first.
 
-Each driver has an Online/Offline switch in the app, and only online drivers receive new deliveries. A driver cannot switch to offline while they have a delivery that is assigned or picked up: `set_online()` refuses the change, and the app disables the switch and explains why. Because this check is in the database, a modified app cannot get around it. When a driver signs out, the app first sets them offline, and the app does not allow a driver to sign out while they have an active delivery.
+Each driver has an Online/Offline switch in the app, and only online drivers receive new deliveries. A driver cannot switch to offline while they have a delivery that is assigned or picked up: `set_online()` refuses the change, and the app disables the switch and explains why. Because this check is in the database, a modified app cannot get around it. When a driver signs out, the app first sets them offline, and the app does not allow a driver to sign out while they have an active delivery. If the app cannot set the driver offline, for example because the phone has no connection, the driver stays signed in, and the app explains why.
 
 This rule concerns the driver's availability in the app, not the phone's connection. If the phone loses its connection, the delivery stays assigned to the driver and reappears when the app reconnects.
 
@@ -163,9 +166,10 @@ The driver's list of deliveries updates in real time through Realtime, including
 
 ### 5.3 Push notifications
 
-- After sign-in, the app registers the device's FCM token in `push_tokens`. On sign-out, the app removes it.
+- After a driver signs in on Android, the app registers the device's FCM token in `push_tokens`. On sign-out, the app removes it. Customers' devices and iOS devices do not register, because they receive no push notifications.
+- The app asks for the Android notification permission when the driver first goes online, and explains why before the system prompt. If the driver refuses, the app shows that notifications are off, and new deliveries still appear in the live list.
 - When a delivery is assigned to a driver, or an assigned delivery is cancelled, a database trigger calls `send-push` through pg_net. pg_net sends the request only after the transaction commits, so no notification is sent for a change that was rolled back.
-- `send-push` sends an FCM notification with a title, a message and the delivery id. Android displays it in the notification tray when the app is in the background or fully closed. When the app is open, the app displays the notification itself.
+- `send-push` sends an FCM notification with a title, a message and the delivery id. Android displays it in the notification tray when the app is in the background or fully closed. When the app is open, the app displays the notification itself as an in-app alert. The same change also reaches the app through Realtime, so the app shows one alert for each delivery and event, whichever arrives first. On iOS, in-app alerts come from Realtime only.
 - Tapping the notification opens that delivery. When the tap starts the app from a closed state, the app reads the notification when it launches and then opens the delivery. Public reports show that this case has had bugs in Expo's notification library, so we will test it on the Android phone early. If it does not work reliably, we will use React Native Firebase Messaging, which documents this case explicitly.
 - If FCM reports that a token is no longer valid, `send-push` deletes it.
 - If a notification fails, the driver still sees the delivery in the live list.
@@ -173,10 +177,12 @@ The driver's list of deliveries updates in real time through Realtime, including
 ### 5.4 Live tracking
 
 - When the driver marks a delivery as picked up, the app starts background location updates using Expo Location. On Android, the updates run in a foreground service, which shows a permanent notification while tracking is active. On iOS, the app uses the background location mode, which requires the "Always" location permission.
+- The app asks for background location permission when the driver first goes online, and again before a pickup while it is not granted. It explains why before the system prompt. A driver who refuses can still pick up and deliver orders, but customers cannot follow them, and the app shows the driver that location sharing is off.
 - While the driver is moving, the app sends the driver's position every few seconds (the target is about every 5 seconds or 10 metres). Each update writes the driver's row in `driver_locations` with an ordinary HTTPS request, which is more reliable in the background than a long-lived connection.
 - The customer's map listens to that row through Realtime and moves the driver's marker. The map also shows the store and the drop-off point.
+- The customer's map shows how long ago the driver's position was recorded. If the position is older than about 60 seconds, the map shows it as delayed.
 - Tracking stops when the driver has no order left in `picked_up` status. A customer can see the driver's position only while their own order is picked up and not yet delivered.
-- Background location stops if the driver's app is fully closed. This is a platform limit. The brief asks for tracking while the driver's app is in the background, which is supported.
+- Background location stops if the driver's app is fully closed. This is a platform limit. The customer's map then shows the position as delayed. The brief asks for tracking while the driver's app is in the background, which is supported.
 
 ### 5.5 Battery native module
 
@@ -192,15 +198,15 @@ The brief asks us to build the app as if real money and real customers depended 
 - **Data access:** RLS on every table, the `two_factor` claim on every request, and roles read only from the database (Sections 2 and 3).
 - **Money:** server-side prices, signature checks on webhooks, idempotent operations, status checks on every change, and a refusal to run with live Stripe keys (Section 4).
 - **Secrets:** the Stripe secret key, the Stripe webhook secret and the FCM service account are stored only as Supabase secrets. The repository contains a `.env.example` file with placeholder values and no real keys.
-- **Input checks:** every Edge Function and database function validates its input and rejects unexpected fields.
+- **Input checks:** every Edge Function and database function validates its input and rejects unexpected fields. Each refusal returns a specific error code, so the app can show a clear message for each case (see UX.md).
 - **Personal data:** drivers see only the customer's first name and the drop-off details of their own deliveries. Customers see only the driver's first name and, during the delivery, the driver's position.
 - **Test phone numbers:** the fixed OTP codes are shared with reviewers. This is acceptable only because the password is also required, and such numbers would be removed in production.
 - **Map key:** the Google Maps key is restricted to the Android app's package name and signing certificate.
 
 ## 7. Testing
 
-- **Payment logic:** automated Deno unit tests cover price calculation and limits, order status changes, the webhook handler (invalid signature, repeated event, amount mismatch, and payment after cancellation leading to a refund), cancellation before and after pickup, and repeated refund requests. Stripe is replaced by a fake in these tests.
-- **Access rules:** a test script signs in as each test user against the hosted project and tries to read or change data it should not reach. It also checks that a password-only session cannot read any data.
+- **Payment logic:** automated Deno unit tests cover price calculation and limits, order status changes, the webhook handler (invalid signature, repeated event, amount mismatch leaving the order under review, and payment after cancellation leading to a refund), `sync-payment` (late confirmation, and a client secret returned only for the caller's own order while it can still be paid), `expire-orders` (orders under review are skipped), cancellation before and after pickup, and repeated refund requests. Stripe is replaced by a fake in these tests.
+- **Access rules:** a test script signs in as each test user against the hosted project and tries to read or change data it should not reach. It also checks that a password-only session cannot read any data, and that a customer cannot add a push token.
 - **Continuous integration:** GitHub Actions runs the unit tests on every push.
 - **Manual checks:** the full flow on the iOS simulator and on a real Android phone, including push notifications with the app open, in the background and fully closed.
 
@@ -217,12 +223,14 @@ These are the points where the brief is not explicit, and the decision we made f
 7. **Payment methods:** only cards are accepted, through PaymentSheet. Cards are not saved, and Apple Pay and Google Pay are not offered. The payment is captured as soon as the customer pays.
 8. **Cancellation:** a customer can cancel an order until the driver picks it up, and receives an automatic full refund. After pickup, the order cannot be cancelled. Drivers cannot cancel or decline deliveries.
 9. **Pickup:** every order is picked up from one fixed store.
-10. **Drop-off:** the customer sets the drop-off point using their current location or a pin on the map, and can add a note. There is no address search. The drop-off point must be within 15 km of the store in a straight line.
+10. **Drop-off:** the customer sets the drop-off point using their current location or a pin on the map, and can add a note of up to 200 characters. There is no address search. The drop-off point must be within 15 km of the store in a straight line.
 11. **Assignment:** deliveries are assigned automatically as described in Section 5.1. Drivers mark themselves online or offline, and cannot go offline or sign out while they have an active delivery.
 12. **Several deliveries:** a driver can carry several orders at once. Their one position is shown to each customer whose order they have picked up.
 13. **"On the way":** an order is on the way after the driver picks it up and before it is delivered. The customer can see the driver only during this time.
-14. **Push notifications:** push notifications are built for Android, as the brief requires. On iOS, drivers receive the same updates inside the app through Realtime. Customers do not receive push notifications; they see status changes inside the app. Drivers also receive a push notification when one of their deliveries is cancelled.
+14. **Push notifications:** push notifications are built for Android, as the brief requires. On iOS, drivers receive the same updates inside the app through Realtime. Customers do not receive push notifications, and their devices do not register for them; they see status changes inside the app. Drivers also receive a push notification when one of their deliveries is cancelled.
 15. **Battery warning:** "before a delivery" means before the driver marks a delivery as picked up. The app also checks when the driver goes online. The warning does not block the driver.
 16. **Native module:** the module uses the Expo Modules API. The Swift and Kotlin code is our own; Expo provides only the bridge to JavaScript, in the same way that React Native's own module system would. We therefore do not consider it a third-party library.
-17. **Unpaid orders:** an unpaid order expires after 30 minutes.
+17. **Unpaid orders:** a customer can pay for an unpaid order at any time within 30 minutes of its creation. After that, the order expires.
 18. **Hosting:** the backend runs on the Supabase Free plan.
+19. **Location permission:** a driver who refuses background location can still deliver. Customers cannot follow those deliveries, and the app shows the driver that location sharing is off.
+20. **Payment under review:** an order whose payment does not match stays under review until the case is resolved, or until the customer cancels the order for a full refund.
