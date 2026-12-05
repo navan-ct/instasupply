@@ -80,7 +80,7 @@ export function CodeField({
               key={i}
               style={[
                 styles.box,
-                { borderColor, borderWidth: isActive || invalid ? 1.5 : 1 },
+                { borderColor },
                 disabled && styles.boxDisabled,
               ]}
             >
@@ -91,6 +91,7 @@ export function CodeField({
               ) : isActive ? (
                 <Caret />
               ) : null}
+              {isActive || invalid ? <View pointerEvents="none" style={[styles.ring, { borderColor }]} /> : null}
             </View>
           );
         })}
@@ -144,10 +145,21 @@ const styles = StyleSheet.create({
   },
   box: {
     flex: 1,
+    borderWidth: 1,
     borderRadius: radius.md,
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Drawn over the border, so the active box never changes size.
+  ring: {
+    position: 'absolute',
+    top: -1,
+    left: -1,
+    right: -1,
+    bottom: -1,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
   },
   boxDisabled: {
     backgroundColor: colors.surface,

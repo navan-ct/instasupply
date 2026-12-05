@@ -1,15 +1,9 @@
 import { fail, json } from '../_shared/http.ts';
 import { cancelOrRefundIntent } from '../_shared/payments.ts';
 import type { Database, PaymentGateway } from '../_shared/ports.ts';
+import { sameSecret } from '../_shared/secret.ts';
 
 type Deps = { db: Database; gateway: PaymentGateway; cronSecret: string };
-
-function sameSecret(a: string, b: string): boolean {
-  if (!a || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 /**
  * expire-orders: called by pg_cron every 5 minutes. Expires orders unpaid for 30 minutes, except

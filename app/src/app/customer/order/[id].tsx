@@ -10,6 +10,7 @@ import {
   Dialog,
   Divider,
   Icon,
+  IconText,
   MapPreview,
   OfflineNotice,
   Screen,
@@ -442,16 +443,13 @@ export default function OrderDetailsScreen() {
           <Divider />
           <AmountRow label="Total" value={formatMoney(order.total_cents)} strong />
           <Divider />
-          <View style={styles.paymentRow}>
-            <Icon name="card" size={18} color={colors.textSecondary} />
-            <Text variant="small" color={colors.textSecondary} style={styles.flex}>
-              {status === 'cancelled' || status === 'expired'
-                ? refundLine(order)
-                : order.status === 'paid' || order.payment?.status === 'succeeded'
-                  ? 'Paid by card'
-                  : 'Not paid yet'}
-            </Text>
-          </View>
+          <IconText icon="card" iconSize={18}>
+            {status === 'cancelled' || status === 'expired'
+              ? refundLine(order)
+              : order.status === 'paid' || order.payment?.status === 'succeeded'
+                ? 'Paid by card'
+                : 'Not paid yet'}
+          </IconText>
         </Card>
       </View>
 
@@ -467,12 +465,13 @@ export default function OrderDetailsScreen() {
           ) : null}
           <View style={[styles.dropoffText, !onTheWay && styles.dropoffTextWithMap]}>
             <Text variant="bodyStrong">{formatKm(order.delivery_distance_km)} from the store</Text>
-            <View style={styles.noteRow}>
-              <Icon name="note" size={16} color={colors.textMuted} />
-              <Text variant="small" color={order.dropoff_note ? colors.text : colors.textMuted} style={styles.flex}>
-                {order.dropoff_note || 'No note'}
-              </Text>
-            </View>
+            <IconText
+              icon="note"
+              iconColor={colors.textMuted}
+              color={order.dropoff_note ? colors.text : colors.textMuted}
+            >
+              {order.dropoff_note || 'No note'}
+            </IconText>
           </View>
         </Card>
       </View>
@@ -670,20 +669,10 @@ const styles = StyleSheet.create({
   amounts: {
     gap: spacing.sm,
   },
-  paymentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
   dropoffText: {
     gap: spacing.xs,
   },
   dropoffTextWithMap: {
     marginTop: spacing.sm,
-  },
-  noteRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
   },
 });

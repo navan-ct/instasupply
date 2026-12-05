@@ -655,7 +655,6 @@ The status, driver, position and refund line update live.
 | Name | First and last name. |
 | Email | |
 | Phone number | Masked. |
-| Role | "Customer" |
 | Note | "To change your details, contact InstaSupply." The details cannot be edited in the app. |
 | "Sign out" | Opens a confirmation. |
 | App version | Suggested. |
@@ -666,7 +665,7 @@ The status, driver, position and refund line update live.
 
 ### D1. Deliveries
 
-**Purpose:** set availability, see the battery status, and follow all deliveries live. This is the driver's main screen.
+**Purpose:** set availability and follow all deliveries live. This is the driver's main screen.
 
 **Opens from:** sign-in, the Deliveries section, and back from D2.
 
@@ -675,7 +674,6 @@ The status, driver, position and refund line update live.
 | Element | Details |
 |---|---|
 | Availability switch | "Online" or "Offline", with a status line (see Availability states). |
-| Battery status | The battery level and low-power mode, read from the app's battery native module and updated live when either changes: "Battery 64%", "Battery 15% · Low", "Low Power Mode is on" (iOS) or "Battery Saver is on" (Android), or "Battery level unknown". |
 | Location sharing status | Shown while the driver carries at least one picked-up order: "Sharing your location with 2 customers." If location access is missing: "Location sharing is off. Customers can't see you on the map." with "Turn on", which opens D4. |
 | Notification status | Android only, shown when notifications are turned off: "Notifications are off. You won't be alerted about new deliveries when the app is closed." with "Turn on". |
 | "Active" list | Deliveries that are to be picked up or are picked up. Picked-up deliveries come first, then deliveries to pick up, oldest first. |
@@ -702,7 +700,7 @@ Closing the app or losing the connection does not set the driver offline. Assign
 |---|---|
 | Loading | Placeholder rows. |
 | Offline, no deliveries | "You're offline. Go online to start receiving deliveries." |
-| Online, no deliveries | "Waiting for deliveries. New deliveries appear here automatically." |
+| Online, no deliveries | "Waiting for deliveries. New deliveries will appear here." |
 | Has deliveries | The lists. The "Recent" list is hidden if empty. |
 | Error | "We couldn't load your deliveries." with "Try again". |
 
@@ -764,7 +762,7 @@ Drivers cannot cancel or decline a delivery, so the screen offers no such action
 1. The driver taps "Mark as picked up".
 2. If location access for deliveries is not granted, D4 asks for it first. The driver can choose "Not now".
 3. A confirmation dialog opens: "Mark as picked up? Confirm that you have collected this order. Sam will be able to follow your location until it is delivered." If the battery is below 20% or low-power mode is on, the dialog also shows the D5 warning text. Buttons: "Picked up" and "Cancel".
-4. The app calls `advance_delivery()`. On success, the status changes to "Picked up", location sharing starts, and the message "Picked up. Sharing your location with Sam." appears. On Android, the location sharing notification appears (Section 8.3).
+4. The app calls `advance_delivery()`. On success, the status changes to "Picked up", location sharing starts, and the message "Picked up." appears. On Android, the location sharing notification appears (Section 8.3).
 
 **Mark as delivered**
 
@@ -794,7 +792,6 @@ Drivers cannot cancel or decline a delivery, so the screen offers no such action
 | Name | First and last name. |
 | Email | |
 | Phone number | Masked. |
-| Role | "Driver" |
 | Availability | "Online" or "Offline", for information only. It is changed in D1. |
 | Note | "To change your details, contact InstaSupply." The details cannot be edited in the app. |
 | "Sign out" | Disabled while the driver has an active delivery, with the reason: "You can sign out after you finish your active deliveries." |
@@ -802,7 +799,7 @@ Drivers cannot cancel or decline a delivery, so the screen offers no such action
 
 **Actions**
 
-1. The driver taps "Sign out". A confirmation opens: "Sign out? You'll be set to offline and won't receive new deliveries." Buttons: "Sign out" and "Cancel".
+1. The driver taps "Sign out". A confirmation opens: "Sign out? You'll go offline and stop receiving new deliveries." Buttons: "Sign out" and "Cancel".
 2. The app sets the driver offline with `set_online(false)`, removes the device's push token, clears the session, and opens A2. While this happens, the button shows "Signing out…".
 
 **Errors**
@@ -856,19 +853,19 @@ Customers do not see D4. When a customer taps "Use my current location" in C4, t
 
 **Opens from:** going online in D1 (as its own dialog), and "Mark as picked up" in D2 (as part of the confirmation dialog).
 
-**When it appears:** the app reads the battery at the moment of the action. The warning appears if the level is below 20% or low-power mode is on. If the device cannot report the level, no warning appears, and D1 shows "Battery level unknown".
+**When it appears:** the app reads the battery at the moment of the action. The warning appears if the level is below 20% or low-power mode is on. If the device cannot report the level, no warning appears. The app does not show the battery level elsewhere, because the phone's status bar already does.
 
 **Content**
 
 | Case | Suggested text |
 |---|---|
-| Low level | "Your battery is at 15%. Deliveries use your location and can drain your battery. Consider charging your phone." |
-| Low-power mode on | "Low Power Mode is on. It can delay your location updates to customers. Consider turning it off." On Android: "Battery Saver is on." |
-| Both | Both texts together. |
+| Low level | Title "Your battery is low". "Your battery is at 15%. Sharing your location during deliveries uses more battery, so consider charging your phone." |
+| Low-power mode on | Title "Low Power Mode is on" ("Battery Saver is on" on Android). "It can delay the location updates customers see. Consider turning it off while you deliver." |
+| Both | Title "Your battery is low". The low-level text, then "Low Power Mode is also on, which can delay the location updates customers see." |
 
 **Buttons (going online):** "Go online" and "Not now".
 
-The warning is shown only at these two moments. If the battery becomes low during a delivery, D1 shows the new level but no warning appears.
+The warning is shown only at these two moments. If the battery becomes low during a delivery, no warning appears.
 
 ## 8. Notifications and alerts
 

@@ -38,9 +38,23 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "InstaSupply uses your location to set where your order is delivered.",
-          "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "locationWhenInUsePermission": "InstaSupply uses your location to set where your order is delivered, and to show drivers their position on the map.",
+          "locationAlwaysAndWhenInUsePermission": "While you carry an order, InstaSupply shares your location with the customer, including when the app is in the background.",
+          "locationAlwaysPermission": "While you carry an order, InstaSupply shares your location with the customer, including when the app is in the background.",
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "androidForegroundServiceIcon": "./assets/notification-icon.png"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0A0A0A",
+          "defaultChannel": "deliveries",
+          "enableBackgroundRemoteNotifications": false
         }
       ],
       [
@@ -117,9 +131,13 @@
         {
           "ios": {
             "useFrameworks": "dynamic"
+          },
+          "android": {
+            "extraProguardRules": "# Stripe references its optional push provisioning (Google Pay) classes, which this app does not use.\n-dontwarn com.stripe.android.pushProvisioning.**\n# WorkManager (used by expo-notifications and expo-task-manager) creates its Room database by reflection.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }"
           }
         }
-      ]
+      ],
+      "./plugins/withReleaseLintOff"
     ],
     "experiments": {
       "typedRoutes": true

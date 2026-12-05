@@ -189,7 +189,7 @@ The driver's list of deliveries updates in real time through Realtime, including
 - We will write our own Expo module in Swift for iOS and Kotlin for Android. It does not use any third-party library.
 - The module returns the battery level and whether low-power mode is on. It also sends an event when either value changes. On iOS, it uses `UIDevice` battery monitoring and `ProcessInfo` for low-power mode. On Android, it uses `BatteryManager` and `PowerManager`.
 - Before a driver marks a delivery as picked up, and when a driver goes online, the app checks the battery. If the level is below 20%, or low-power mode is on, the app shows a warning. The warning informs the driver but does not stop them.
-- If the device cannot report the battery level, the app shows that the level is unknown and does not show the warning.
+- If the device cannot report the battery level, the app does not show the warning. The app does not show the battery level otherwise, because the phone's status bar already does.
 
 ## 6. Security
 

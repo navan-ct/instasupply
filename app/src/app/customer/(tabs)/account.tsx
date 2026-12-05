@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, Card, Dialog, Divider, Eyebrow, OfflineNotice, Screen, Text } from '@/components';
+import { Button, Card, DetailRow, Dialog, Divider, Eyebrow, OfflineNotice, Screen, Text } from '@/components';
 import { maskPhone } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
@@ -33,11 +33,11 @@ export default function AccountScreen() {
       </View>
 
       <Card padded={false} style={styles.card}>
-        <Detail label="Name" value={profile ? `${profile.first_name} ${profile.last_name}` : '—'} />
+        <DetailRow label="Name" value={profile ? `${profile.first_name} ${profile.last_name}` : '—'} />
         <Divider inset={spacing.md} />
-        <Detail label="Email" value={email ?? '—'} />
+        <DetailRow label="Email" value={email ?? '—'} />
         <Divider inset={spacing.md} />
-        <Detail
+        <DetailRow
           label="Phone number"
           value={profile ? maskPhone(profile.phone) : '—'}
           accessibilityValue={profile ? `ending in ${profile.phone.slice(-4).split('').join(' ')}` : undefined}
@@ -75,18 +75,6 @@ export default function AccountScreen() {
   );
 }
 
-function Detail({ label, value, accessibilityValue }: { label: string; value: string; accessibilityValue?: string }) {
-  return (
-    <View style={styles.detail} accessible accessibilityLabel={`${label}: ${accessibilityValue ?? value}`}>
-      <Text variant="small" color={colors.textSecondary}>
-        {label}
-      </Text>
-      <Text variant="bodyStrong" style={styles.detailValue} numberOfLines={1}>
-        {value}
-      </Text>
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   heading: {
@@ -95,18 +83,6 @@ const styles = StyleSheet.create({
   },
   card: {
     marginTop: spacing.xl,
-  },
-  detail: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    minHeight: 56,
-    paddingHorizontal: spacing.md,
-  },
-  detailValue: {
-    flexShrink: 1,
-    textAlign: 'right',
   },
   note: {
     marginTop: spacing.sm,

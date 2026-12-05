@@ -126,3 +126,33 @@ export class AuthError extends Error {
 }
 
 export type Authenticate = (req: Request) => Promise<Caller>;
+
+/** Push notifications to drivers (PLAN.md Section 5.3). */
+export type PushEvent = 'assigned' | 'cancelled';
+
+export type PushDelivery = {
+  id: string;
+  order_id: string;
+  driver_id: string | null;
+  status: 'unassigned' | 'assigned' | 'picked_up' | 'delivered' | 'cancelled';
+  customer_first_name: string;
+};
+
+export type PushMessage = {
+  title: string;
+  body: string;
+  /** Read by the app when the notification is tapped or arrives while it is open. */
+  data: { delivery_id: string; order_id: string; event: PushEvent };
+};
+
+export type SendResult = 'sent' | 'invalid_token' | 'failed';
+
+export interface PushStore {
+  getDelivery(deliveryId: string): Promise<PushDelivery | null>;
+  getTokens(driverId: string): Promise<string[]>;
+  deleteToken(token: string): Promise<void>;
+}
+
+export interface PushSender {
+  send(token: string, message: PushMessage): Promise<SendResult>;
+}

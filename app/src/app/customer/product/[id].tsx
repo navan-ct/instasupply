@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Icon, ProductImage, QuantityStepper, Text, useToast } from '@/components';
+import { Button, Icon, IconText, ProductImage, QuantityStepper, Text, useToast } from '@/components';
 import { useCart } from '@/customer/CartProvider';
 import { productImageUrl, useCatalog } from '@/customer/CatalogProvider';
 import { formatMoney } from '@/lib/format';
@@ -112,10 +112,9 @@ export default function ProductDetailsScreen() {
         </>
       ) : (
         <View style={styles.unavailable} accessibilityRole="text">
-          <Icon name="info" size={18} color={colors.textSecondary} />
-          <Text variant="small" color={colors.textSecondary} style={styles.unavailableText}>
+          <IconText icon="info" iconSize={18}>
             This item is out of stock.
-          </Text>
+          </IconText>
         </View>
       )}
     </ScrollView>

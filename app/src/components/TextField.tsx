@@ -68,7 +68,9 @@ export function TextField({
       <View
         style={[
           styles.field,
-          { borderColor, borderWidth: focused || invalid ? 1.5 : 1 },
+          // A set height, so switching to secure entry (slightly shorter on iOS) never moves the layout.
+          !input.multiline && styles.fieldSingleLine,
+          { borderColor },
           disabled && styles.fieldDisabled,
         ]}
       >
@@ -94,6 +96,8 @@ export function TextField({
           />
         </Host>
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+        {/* A thicker ring drawn over the border, so focusing never changes the field's size. */}
+        {focused || invalid ? <View pointerEvents="none" style={[styles.ring, { borderColor }]} /> : null}
       </View>
       {footer}
     </View>
@@ -109,8 +113,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: FIELD_HEIGHT,
     borderRadius: radius.md,
+    borderWidth: 1,
     backgroundColor: colors.background,
     overflow: 'hidden',
+  },
+  fieldSingleLine: {
+    height: FIELD_HEIGHT,
+  },
+  ring: {
+    position: 'absolute',
+    // Covers the 1-point border and adds half a point inside it.
+    top: -1,
+    left: -1,
+    right: -1,
+    bottom: -1,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
   },
   fieldDisabled: {
     backgroundColor: colors.surface,

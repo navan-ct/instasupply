@@ -39,7 +39,8 @@ export function PasswordField(props: PasswordFieldProps) {
 const styles = StyleSheet.create({
   toggle: {
     minHeight: 36,
-    minWidth: 56,
+    // Fixed width, so switching between "Show" and "Hide" never resizes the input.
+    width: 64,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
     alignItems: 'center',

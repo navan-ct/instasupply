@@ -9,6 +9,8 @@ import {
   type Database,
   type NewOrder,
   type OrderRecord,
+  type PushDelivery,
+  type PushStore,
 } from './ports.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
@@ -192,6 +194,31 @@ export function postgresDatabase(db: SupabaseClient = serviceClient()): Database
         payment_intent_id: string;
       }[];
       return rows.map((r) => ({ orderId: r.order_id, paymentIntentId: r.payment_intent_id }));
+    },
+  };
+}
+
+/** Reads deliveries and push tokens for send-push, with the service role. */
+export function postgresPushStore(db: SupabaseClient = serviceClient()): PushStore {
+  return {
+    async getDelivery(deliveryId) {
+      return must(
+        await db
+          .from('deliveries')
+          .select('id, order_id, driver_id, status, customer_first_name')
+          .eq('id', deliveryId)
+          .maybeSingle(),
+        'getDelivery',
+      ) as PushDelivery | null;
+    },
+    async getTokens(driverId) {
+      const rows = must(await db.from('push_tokens').select('token').eq('driver_id', driverId), 'getTokens') as {
+        token: string;
+      }[];
+      return rows.map((r) => r.token);
+    },
+    async deleteToken(token) {
+      must(await db.from('push_tokens').delete().eq('token', token), 'deleteToken');
     },
   };
 }

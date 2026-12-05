@@ -24,7 +24,14 @@ export type IconName =
   | 'image'
   | 'trash'
   | 'refresh'
-  | 'user';
+  | 'user'
+  | 'battery'
+  | 'batteryLow'
+  | 'bell'
+  | 'directions'
+  | 'navigation'
+  | 'power'
+  | 'box';
 
 type IconProps = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -152,6 +159,45 @@ export function Icon({ name, size = 20, color = colors.ink, strokeWidth = 2 }: I
         <>
           <Circle cx={12} cy={8.5} r={3.75} {...stroke} />
           <Path d="M4.5 20a7.5 7.5 0 0115 0" {...stroke} />
+        </>
+      )}
+      {name === 'battery' && (
+        <>
+          <Rect x={2.5} y={7} width={17} height={10} rx={2.5} {...stroke} />
+          <Path d="M22 10.5v3" {...stroke} />
+          <Path d="M6 10.5v3M9.5 10.5v3M13 10.5v3" {...stroke} />
+        </>
+      )}
+      {name === 'batteryLow' && (
+        <>
+          <Rect x={2.5} y={7} width={17} height={10} rx={2.5} {...stroke} />
+          <Path d="M22 10.5v3" {...stroke} />
+          <Path d="M6 10.5v3" {...stroke} />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <Path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 1.5h-15L6 16.5z" {...stroke} />
+          <Path d="M10 20.5a2.2 2.2 0 004 0" {...stroke} />
+        </>
+      )}
+      {name === 'directions' && (
+        <>
+          <Path d="M12 2.75L21.25 12 12 21.25 2.75 12z" {...stroke} />
+          <Path d="M9.5 14.5v-2a1.5 1.5 0 011.5-1.5h4M13.5 9l2 2-2 2" {...stroke} />
+        </>
+      )}
+      {name === 'navigation' && <Path d="M4 11.5L20 4l-7.5 16-1.75-6.75L4 11.5z" {...stroke} />}
+      {name === 'power' && (
+        <>
+          <Path d="M12 3.5V11" {...stroke} />
+          <Path d="M7.2 6.5a7.5 7.5 0 109.6 0" {...stroke} />
+        </>
+      )}
+      {name === 'box' && (
+        <>
+          <Path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z" {...stroke} />
+          <Path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9" {...stroke} />
         </>
       )}
     </Svg>

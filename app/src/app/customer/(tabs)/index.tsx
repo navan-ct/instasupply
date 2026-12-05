@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Eyebrow, Icon, OfflineNotice, Screen, Skeleton, StateView, Text, Wordmark } from '@/components';
+import { Eyebrow, Icon, IconText, OfflineNotice, Screen, Skeleton, StateView, Text, Wordmark } from '@/components';
 import { useCart } from '@/customer/CartProvider';
 import { useCatalog } from '@/customer/CatalogProvider';
 import { ActiveOrderNotice } from '@/customer/components/ActiveOrderNotice';
@@ -56,12 +56,9 @@ export default function ShopScreen() {
           Shop
         </Text>
         {catalog.store ? (
-          <View style={styles.storeLine}>
-            <Icon name="pin" size={16} color={colors.textSecondary} />
-            <Text variant="small" color={colors.textSecondary} style={styles.storeText}>
-              Delivery within {Number(catalog.store.max_distance_km)}{'\u00A0'}km of {catalog.store.name}
-            </Text>
-          </View>
+          <IconText icon="pin" gap={6} style={styles.storeLine}>
+            Delivery within {Number(catalog.store.max_distance_km)}{'\u00A0'}km of {catalog.store.name}
+          </IconText>
         ) : null}
       </View>
 
@@ -184,13 +181,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   storeLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
     marginTop: 2,
-  },
-  storeText: {
-    flexShrink: 1,
   },
   notice: {
     marginTop: spacing.lg,

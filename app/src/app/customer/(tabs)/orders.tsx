@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Eyebrow, Icon, OfflineNotice, Skeleton, Spinner, StateView, StatusBadge, Text } from '@/components';
+import { GroupedRow, OfflineNotice, Skeleton, Spinner, StateView, StatusBadge, Text } from '@/components';
 import { useOrders } from '@/customer/OrdersProvider';
 import { STATUS_LABEL, STATUS_TONE, customerStatus, isActive, refundShort } from '@/customer/status';
 import type { Order } from '@/customer/types';
@@ -29,7 +29,6 @@ export default function OrdersScreen() {
 
   const header = (
     <View style={styles.heading}>
-      <Eyebrow>Your orders</Eyebrow>
       <Text variant="display" accessibilityRole="header">
         Orders
       </Text>
@@ -113,34 +112,25 @@ function OrderRow({ order, paidOnDevice, first, last }: { order: Order; paidOnDe
   const ended = status === 'cancelled' || status === 'expired';
   const label = ended ? `${STATUS_LABEL[status]} · ${refundShort(order)}` : STATUS_LABEL[status];
   return (
-    <Pressable
+    <GroupedRow
+      first={first}
+      last={last}
       onPress={() => router.push({ pathname: '/customer/order/[id]', params: { id: order.id } })}
-      accessibilityRole="button"
       accessibilityLabel={`Order ${orderNumber(order.id)}, ${label}, placed ${formatTime(order.created_at)}, ${formatItemCount(order.item_count)}, ${formatMoney(order.total_cents)}`}
-      style={({ pressed }) => [
-        styles.row,
-        first && styles.rowFirst,
-        last && styles.rowLast,
-        !first && styles.rowJoined,
-        pressed && styles.rowPressed,
-      ]}
     >
-      <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text variant="bodyStrong">{orderNumber(order.id)}</Text>
-          <Text variant="bodyStrong" style={styles.amount}>
-            {formatMoney(order.total_cents)}
-          </Text>
-        </View>
-        <Text variant="small" color={colors.textSecondary}>
-          {formatTime(order.created_at)} · {formatItemCount(order.item_count)}
+      <View style={styles.rowTop}>
+        <Text variant="bodyStrong">{orderNumber(order.id)}</Text>
+        <Text variant="bodyStrong" style={styles.amount}>
+          {formatMoney(order.total_cents)}
         </Text>
-        <View style={styles.badge}>
-          <StatusBadge label={label} tone={STATUS_TONE[status]} />
-        </View>
       </View>
-      <Icon name="chevronRight" size={18} color={colors.textMuted} />
-    </Pressable>
+      <Text variant="small" color={colors.textSecondary}>
+        {formatTime(order.created_at)} · {formatItemCount(order.item_count)}
+      </Text>
+      <View style={styles.badge}>
+        <StatusBadge label={label} tone={STATUS_TONE[status]} />
+      </View>
+    </GroupedRow>
   );
 }
 
@@ -171,34 +161,6 @@ const styles = StyleSheet.create({
   footer: {
     paddingVertical: spacing.lg,
     alignItems: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md - 2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  rowFirst: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  rowLast: {
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
-  },
-  rowJoined: {
-    borderTopWidth: 0,
-  },
-  rowPressed: {
-    backgroundColor: colors.surface,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 3,
   },
   rowTop: {
     flexDirection: 'row',

@@ -1,10 +1,14 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { ToastProvider } from '@/components';
+// Defined at module scope, so background location and notification taps work from a cold start.
+import '@/driver/location';
+import { clearPendingTap, listenForTaps } from '@/driver/push';
 import { colors } from '@/theme';
 
 // The launch screen (A1) hides the native splash once it is drawn in the same place.
@@ -31,6 +35,13 @@ export default function RootLayout() {
 function RootNavigator() {
   const { state, secondFactor } = useAuth();
   const launching = state.status === 'checking' || state.status === 'launchError';
+
+  // A tapped delivery notification opens once a driver is signed in (UX.md A1, step 4).
+  useEffect(() => listenForTaps(), []);
+  const signedInAs = state.status === 'signedIn' ? state.role : null;
+  useEffect(() => {
+    if (signedInAs === 'customer') clearPendingTap();
+  }, [signedInAs]);
 
   return (
     <Stack

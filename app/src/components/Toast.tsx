@@ -13,7 +13,14 @@ type ToastOptions = {
   icon?: 'check' | 'info';
 };
 
-type ToastValue = { show: (options: ToastOptions) => void };
+type ToastValue = {
+  show: (options: ToastOptions) => void;
+  /**
+   * Keeps toasts out of the way while something more important uses the top of the screen, such as
+   * an in-app alert. Hides the current toast, and skips new ones until released.
+   */
+  hold: (held: boolean) => void;
+};
 
 const ToastContext = createContext<ToastValue | null>(null);
 
@@ -29,6 +36,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<(ToastOptions & { key: number }) | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
 
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -39,6 +47,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const show = useCallback(
     (options: ToastOptions) => {
+      if (held.current) return;
       if (timer.current) clearTimeout(timer.current);
       setToast({ ...options, key: Date.now() });
       AccessibilityInfo.announceForAccessibility(options.message);
@@ -53,7 +62,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  const value = useMemo(() => ({ show }), [show]);
+  const hold = useCallback(
+    (next: boolean) => {
+      held.current = next;
+      if (next) hide();
+    },
+    [hide],
+  );
+
+  const value = useMemo(() => ({ show, hold }), [show, hold]);
 
   return (
     <ToastContext.Provider value={value}>

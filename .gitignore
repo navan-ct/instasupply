@@ -2,3 +2,8 @@
 .env
 .env.*
 !.env.example
+
+# Firebase credentials (provided locally, never committed)
+app/google-services.json
+supabase/fcm-service-account.json
+supabase/*firebase-adminsdk*.json

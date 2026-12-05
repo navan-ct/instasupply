@@ -483,7 +483,8 @@
     "sync-payment": { "verify_jwt": false },
     "cancel-order": { "verify_jwt": false },
     "stripe-webhook": { "verify_jwt": false },
-    "expire-orders": { "verify_jwt": false }
+    "expire-orders": { "verify_jwt": false },
+    "send-push": { "verify_jwt": false }
   },
 
   "analytics": {

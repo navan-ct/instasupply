@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius, spacing } from '@/theme';
+import { Icon, type IconName } from './Icon';
 import { Spinner } from './Spinner';
 import { Text } from './Text';
 
@@ -10,6 +11,10 @@ export type ButtonProps = {
   label: string;
   onPress: () => void;
   variant?: Variant;
+  /** `small` is a compact pill for secondary actions inside cards, such as "Directions". */
+  size?: 'regular' | 'small';
+  /** Optional icon before the label. */
+  icon?: IconName;
   disabled?: boolean;
   /** Shows progress and blocks presses. `loadingLabel` replaces the label meanwhile. */
   loading?: boolean;
@@ -27,6 +32,8 @@ export function Button({
   label,
   onPress,
   variant = 'primary',
+  size = 'regular',
+  icon,
   disabled = false,
   loading = false,
   loadingLabel,
@@ -50,7 +57,7 @@ export function Button({
       hitSlop={variant === 'text' ? 8 : undefined}
       style={({ pressed }) => [
         styles.base,
-        variant === 'text' ? styles.textBase : styles.solidBase,
+        variant === 'text' ? styles.textBase : size === 'small' ? styles.smallBase : styles.solidBase,
         {
           backgroundColor: disabled && !loading ? palette.disabledBackground : palette.background,
           borderColor: disabled && !loading ? palette.disabledBorder : palette.border,
@@ -61,7 +68,8 @@ export function Button({
     >
       <View style={styles.content}>
         {loading && <Spinner color={textColor} />}
-        <Text variant={variant === 'text' ? 'smallStrong' : 'button'} color={textColor} numberOfLines={1}>
+        {icon && !loading ? <Icon name={icon} size={size === 'small' ? 16 : 18} color={textColor} /> : null}
+        <Text variant={variant === 'text' || size === 'small' ? 'smallStrong' : 'button'} color={textColor} numberOfLines={1}>
           {loading && loadingLabel ? loadingLabel : label}
         </Text>
       </View>
@@ -120,6 +128,11 @@ const styles = StyleSheet.create({
   solidBase: {
     minHeight: 54,
     paddingHorizontal: spacing.lg,
+  },
+  smallBase: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    alignSelf: 'flex-start',
   },
   textBase: {
     minHeight: 44,
