@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView from 'react-native-maps';
 
-import { DriverMarkerView, DropoffPinView, Icon, StoreMarkerView, Text, mapProvider, regionFor } from '@/components';
+import { DriverMarkerView, DropoffPinView, Icon, MapMarker, StoreMarkerView, Text, mapProvider, mapStyle, regionFor } from '@/components';
 import { colors, radius, spacing } from '@/theme';
 import type { DriverLocation } from '../useDriverLocation';
 
@@ -49,25 +49,25 @@ export function LiveMap({ store, dropoff, driver, stale, driverName }: LiveMapPr
         pitchEnabled={false}
         toolbarEnabled={false}
         showsPointsOfInterests={false}
+        customMapStyle={mapStyle}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Marker coordinate={store} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+        <MapMarker coordinate={store} anchor={{ x: 0.5, y: 0.5 }}>
           <StoreMarkerView />
-        </Marker>
-        <Marker coordinate={dropoff} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
+        </MapMarker>
+        <MapMarker coordinate={dropoff} anchor={{ x: 0.5, y: 1 }}>
           <DropoffPinView size={36} />
-        </Marker>
+        </MapMarker>
         {driver ? (
-          <Marker
+          <MapMarker
             key={stale ? 'stale' : 'live'}
             coordinate={{ latitude: driver.latitude, longitude: driver.longitude }}
             anchor={{ x: 0.5, y: 0.5 }}
             title={driverName}
-            tracksViewChanges={false}
           >
             <DriverMarkerView stale={stale} />
-          </Marker>
+          </MapMarker>
         ) : null}
       </MapView>
       {!following ? (

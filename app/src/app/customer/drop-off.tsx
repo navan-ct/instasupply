@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, StyleSheet, View } from 'react-native';
-import MapView, { Circle, Marker, type Region } from 'react-native-maps';
+import MapView, { Circle, type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -10,6 +10,7 @@ import {
   Button,
   DropoffPinView,
   Icon,
+  MapMarker,
   Spinner,
   StoreMarkerView,
   Text,
@@ -160,14 +161,13 @@ export default function DropoffScreen() {
                 strokeWidth={1.5}
                 fillColor="rgba(10,10,10,0.035)"
               />
-              <Marker
+              <MapMarker
                 coordinate={{ latitude: store.latitude, longitude: store.longitude }}
                 anchor={{ x: 0.5, y: 0.5 }}
                 title={store.name}
-                tracksViewChanges={false}
               >
                 <StoreMarkerView />
-              </Marker>
+              </MapMarker>
             </MapView>
             {!mapReady ? (
               <View style={[StyleSheet.absoluteFill, styles.mapLoading]} pointerEvents="none">

@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView from 'react-native-maps';
 
-import { DropoffPinView, StoreMarkerView, mapProvider, regionFor } from '@/components';
+import { DropoffPinView, MapMarker, StoreMarkerView, mapProvider, mapStyle, regionFor } from '@/components';
 import { colors, radius } from '@/theme';
 
 type Point = { latitude: number; longitude: number };
@@ -29,13 +29,14 @@ export function DeliveryMap({ store, dropoff, showsUser }: { store: Point; dropo
         pitchEnabled={false}
         toolbarEnabled={false}
         showsPointsOfInterests={false}
+        customMapStyle={mapStyle}
       >
-        <Marker coordinate={store} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+        <MapMarker coordinate={store} anchor={{ x: 0.5, y: 0.5 }}>
           <StoreMarkerView />
-        </Marker>
-        <Marker coordinate={dropoff} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
+        </MapMarker>
+        <MapMarker coordinate={dropoff} anchor={{ x: 0.5, y: 1 }}>
           <DropoffPinView size={36} />
-        </Marker>
+        </MapMarker>
       </MapView>
     </View>
   );
