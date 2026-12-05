@@ -7,3 +7,6 @@
 app/google-services.json
 supabase/fcm-service-account.json
 supabase/*firebase-adminsdk*.json
+
+# Release APK, attached to GitHub releases instead of committed (over the 100 MB file limit)
+/dist/
