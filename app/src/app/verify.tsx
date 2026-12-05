@@ -46,7 +46,7 @@ export default function VerifyScreen() {
   const [notice, setNotice] = useState<Notice>(null);
   const [locked, setLocked] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   // Leaving this screen in any way other than a successful sign-in ends the unfinished sign-in,
   // so back always returns to a clean A2 (UX.md Section 3.4).
@@ -85,13 +85,13 @@ export default function VerifyScreen() {
   const resendIn = secondFactor ? Math.max(0, secondFactor.resendAvailableAt - now) / 1000 : 0;
   const busy = verifying || resending;
 
-  const leave = () => {
+  function leave() {
     if (leaving.current) return;
     leaving.current = true;
     void cancelSignIn();
     if (router.canGoBack()) router.back();
     else router.replace('/sign-in');
-  };
+  }
 
   const submit = async (value = code) => {
     if (value.length !== CODE_LENGTH || busy || locked || timedOut) return;
@@ -198,7 +198,7 @@ export default function VerifyScreen() {
         <View style={styles.limit}>
           <Icon name="clock" size={16} color={colors.textMuted} />
           <Text variant="caption" color={colors.textMuted} style={styles.limitText}>
-            For your security, enter the code within 5 minutes.
+            Enter the code within 5 minutes.
           </Text>
         </View>
 

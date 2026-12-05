@@ -1,5 +1,5 @@
 import type { ObservableState } from '@expo/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const SYNC_INTERVAL_MS = 250;
 
@@ -18,7 +18,9 @@ export function useNativeTextSync(
 ) {
   const last = useRef<string | null>(null);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useLayoutEffect(() => {
+    onChangeRef.current = onChange;
+  });
 
   useEffect(() => {
     if (!state) return;

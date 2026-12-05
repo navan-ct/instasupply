@@ -23,6 +23,8 @@ export type TextFieldProps = Pick<
   | 'autoFocus'
   | 'maxLength'
   | 'testID'
+  | 'multiline'
+  | 'numberOfLines'
 > & {
   label: string;
   ref?: Ref<TextInputRef>;
@@ -31,13 +33,26 @@ export type TextFieldProps = Pick<
   invalid?: boolean;
   /** Control shown at the end of the field, such as "Show" for a password. */
   trailing?: React.ReactNode;
+  /** Shown under the field, such as a character counter. */
+  footer?: React.ReactNode;
+  /** Visually hides the label (it is still read by screen readers). */
+  hideLabel?: boolean;
 };
 
 /**
  * Labelled single-line text field. The input itself is Expo UI's native text field (SwiftUI on
  * iOS, Compose on Android), so it keeps platform behaviour such as autofill and secure entry.
  */
-export function TextField({ label, ref, disabled = false, invalid = false, trailing, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  ref,
+  disabled = false,
+  invalid = false,
+  trailing,
+  footer,
+  hideLabel = false,
+  ...input
+}: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const handleChangeText = useNativeTextSync(input.value, input.onChangeText, focused);
 
@@ -45,9 +60,11 @@ export function TextField({ label, ref, disabled = false, invalid = false, trail
 
   return (
     <View style={styles.wrapper}>
-      <Text variant="label" color={colors.text} nativeID={`${input.testID ?? label}-label`}>
-        {label}
-      </Text>
+      {hideLabel ? null : (
+        <Text variant="label" color={colors.text} nativeID={`${input.testID ?? label}-label`}>
+          {label}
+        </Text>
+      )}
       <View
         style={[
           styles.field,
@@ -67,7 +84,7 @@ export function TextField({ label, ref, disabled = false, invalid = false, trail
             placeholderTextColor={colors.placeholder}
             cursorColor={colors.ink}
             selectionColor={colors.ink}
-            style={styles.input}
+            style={input.multiline ? styles.multiline : styles.input}
             textStyle={{
               fontFamily: fontFamily.sans,
               fontSize: 16,
@@ -78,6 +95,7 @@ export function TextField({ label, ref, disabled = false, invalid = false, trail
         </Host>
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
+      {footer}
     </View>
   );
 }
@@ -106,6 +124,12 @@ const styles = StyleSheet.create({
     width: '100%' as const,
     paddingHorizontal: spacing.md,
     paddingVertical: 15,
+  },
+  multiline: {
+    width: '100%' as const,
+    minHeight: 96,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
   },
   trailing: {
     paddingRight: spacing.xs,

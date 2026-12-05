@@ -71,9 +71,11 @@ const styles = StyleSheet.create({
   message: {
     flex: 1,
   },
+  // Text buttons have their own side padding, so they start in line with the message.
   actions: {
-    marginTop: spacing.xs,
-    marginLeft: 28,
+    marginTop: spacing.xxs,
+    marginBottom: -spacing.xs,
+    marginLeft: 28 - spacing.sm,
     flexDirection: 'row',
     gap: spacing.xs,
   },

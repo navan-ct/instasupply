@@ -4,7 +4,7 @@
  *   SUPABASE_URL=https://<ref>.supabase.co SUPABASE_PUBLISHABLE_KEY=<key> \
  *     node --test supabase/tests/access/auth-two-factor.test.ts
  *
- * Needs the seeded test users (supabase/scripts/seed-users.ts). Supabase allows one code request per
+ * Needs the seeded test users (supabase/scripts/seed-users.ts and test-users.ts). Supabase allows one code request per
  * phone number per minute, so wait a minute between runs.
  */
 import assert from 'node:assert/strict';
@@ -13,27 +13,29 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { TEST_USERS } from '../../scripts/test-users.ts';
+
 const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const apikey = process.env.SUPABASE_PUBLISHABLE_KEY;
 if (!url || !apikey) throw new Error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.');
 
-const here = dirname(fileURLToPath(import.meta.url));
-const passwords: Record<string, string> = JSON.parse(
-  readFileSync(join(here, '../../scripts/test-users.local.json'), 'utf8'),
-);
-const config = readFileSync(join(here, '../../config.jsonc'), 'utf8');
+const USERS = {
+  customer1: TEST_USERS.olivia,
+  customer2: TEST_USERS.daniel,
+  driver1: TEST_USERS.marcus,
+  driver2: TEST_USERS.aisha,
+} as const;
+const passwordFor = (email: string) => Object.values(TEST_USERS).find((u) => u.email === email)!.password;
+
+// The codes the hosted project accepts come from config.jsonc, so check they match test-users.ts.
+const config = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../config.jsonc'), 'utf8');
 const codeFor = (phone: string) => {
   const match = new RegExp(`"${phone.replace('+', '')}":\\s*"(\\d{6})"`).exec(config);
   if (!match) throw new Error(`No test code for ${phone}`);
+  const user = Object.values(TEST_USERS).find((u) => u.phone === phone);
+  if (user && user.code !== match[1]) throw new Error(`The code for ${phone} differs from test-users.ts`);
   return match[1];
 };
-
-const USERS = {
-  customer1: { email: 'customer1@instasupply.test', phone: '+15550100001', role: 'customer' },
-  customer2: { email: 'customer2@instasupply.test', phone: '+15550100002', role: 'customer' },
-  driver1: { email: 'driver1@instasupply.test', phone: '+15550100003', role: 'driver' },
-  driver2: { email: 'driver2@instasupply.test', phone: '+15550100004', role: 'driver' },
-} as const;
 
 type Json = Record<string, any>;
 
@@ -55,7 +57,7 @@ const claims = (token: string): Json =>
   JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
 
 const passwordSignIn = async (email: string) => {
-  const res = await request('POST', '/auth/v1/token?grant_type=password', { email, password: passwords[email] });
+  const res = await request('POST', '/auth/v1/token?grant_type=password', { email, password: passwordFor(email) });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body as { access_token: string; refresh_token: string; user: Json };
 };
@@ -155,6 +157,6 @@ test('the token hook and the private schema cannot be reached through the API', 
 });
 
 test('sign-up is disabled', async () => {
-  const signUp = await request('POST', '/auth/v1/signup', { email: 'new-user@instasupply.test', password: 'Aa1aaaaaaaaaaa' });
+  const signUp = await request('POST', '/auth/v1/signup', { email: 'new-user@example.com', password: 'Aa1aaaaaaaaaaa' });
   assert.notEqual(signUp.status, 200);
 });

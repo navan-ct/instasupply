@@ -318,10 +318,10 @@
       // (PLAN.md Section 8, assumptions 4 and 20). The codes are shared with reviewers; the
       // password is still required, because the code alone gives no access (PLAN.md Section 2).
       "test_otp": {
-        "15550100001": "418203",
-        "15550100002": "736519",
-        "15550100003": "902684",
-        "15550100004": "251947"
+        "14165550101": "123456",
+        "14165550102": "123456",
+        "14165550103": "123456",
+        "14165550104": "123456"
       },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
@@ -474,6 +474,16 @@
     // "secrets": {
     //   "secret_key": "env(SECRET_VALUE)"
     // },
+  },
+
+  // Every function checks its caller itself: app functions require a verified session (PLAN.md
+  // Section 2.3), stripe-webhook checks Stripe's signature, and expire-orders checks the cron secret.
+  "functions": {
+    "create-order": { "verify_jwt": false },
+    "sync-payment": { "verify_jwt": false },
+    "cancel-order": { "verify_jwt": false },
+    "stripe-webhook": { "verify_jwt": false },
+    "expire-orders": { "verify_jwt": false }
   },
 
   "analytics": {

@@ -1,9 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { getNetworkStateAsync } from 'expo-network';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { subscribeToConnectivity } from '@/lib/connectivity';
+import { USER_DATA_KEYS } from '@/lib/device-data';
 import { encryptedStorage } from '@/lib/encrypted-storage';
 import {
   authErrorCode,
@@ -14,6 +16,7 @@ import {
   type CommonFailure,
 } from '@/lib/errors';
 import { toE164 } from '@/lib/format';
+import { setSessionRejectedHandler } from '@/lib/functions';
 import { isVerifiedToken, readClaims } from '@/lib/jwt';
 import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase';
 
@@ -38,7 +41,7 @@ export type AuthState =
   | { status: 'checking' }
   | { status: 'launchError'; reason: 'offline' | 'profile' }
   | { status: 'signedOut'; notice: 'sessionEnded' | null }
-  | { status: 'signedIn'; role: Role; email: string | null; profile: Profile | null };
+  | { status: 'signedIn'; role: Role; userId: string; email: string | null; profile: Profile | null };
 
 /** An unfinished sign-in: the password step succeeded and the phone code is awaited. */
 export type SecondFactor = {
@@ -121,17 +124,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'checking' });
   const [secondFactor, setSecondFactor] = useState<SecondFactor | null>(null);
 
+  // Callbacks read the latest values through refs, updated as soon as each render commits.
   const stateRef = useRef(state);
-  stateRef.current = state;
   const secondFactorRef = useRef(secondFactor);
-  secondFactorRef.current = secondFactor;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+    secondFactorRef.current = secondFactor;
+  }, [state, secondFactor]);
   /** True while the app itself is ending a session, so the change is not reported as "ended". */
   const endingRef = useRef(false);
 
   const endSession = useCallback(async (notice: 'sessionEnded' | null) => {
     endingRef.current = true;
     try {
-      await Promise.all([endLocalSession(), encryptedStorage.removeItem(PROFILE_STORAGE_KEY).catch(() => undefined)]);
+      // The session, the cached profile, the cart and the remembered drop-off point.
+      await Promise.all([
+        endLocalSession(),
+        ...[PROFILE_STORAGE_KEY, ...USER_DATA_KEYS].map((key) => encryptedStorage.removeItem(key).catch(() => undefined)),
+      ]);
     } finally {
       endingRef.current = false;
     }
@@ -157,7 +167,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile = await readCachedProfile(session.user.id);
       }
       setSecondFactor(null);
-      setState({ status: 'signedIn', role: profile?.role ?? role!, email: session.user.email ?? null, profile });
+      setState({
+        status: 'signedIn',
+        role: profile?.role ?? role!,
+        userId: session.user.id,
+        email: session.user.email ?? null,
+        profile,
+      });
       return 'ok';
     },
     [endSession],
@@ -200,7 +216,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (outcome === 'failed') setState({ status: 'launchError', reason: 'profile' });
   }, [endSession, enterApp]);
 
+  // Reads the stored session once when the app starts.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void bootstrap();
   }, [bootstrap]);
 
@@ -217,6 +235,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => data.subscription.unsubscribe();
+  }, [endSession]);
+
+  // An Edge Function that rejects the session ends it, like a rejected token refresh.
+  useEffect(() => {
+    setSessionRejectedHandler(() => {
+      if (stateRef.current.status === 'signedIn' && !endingRef.current) void endSession('sessionEnded');
+    });
+    return () => setSessionRejectedHandler(null);
   }, [endSession]);
 
   // Catching up (UX.md Section 4.4): reload the profile when the connection returns and when the
@@ -242,14 +268,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         running = false;
       }
     };
-    const network = addNetworkStateListener(({ isConnected, isInternetReachable }) => {
-      if (isConnected !== false && isInternetReachable !== false) void refresh();
+    const unsubscribe = subscribeToConnectivity((offline) => {
+      if (!offline) void refresh();
     });
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active') void refresh();
     });
     return () => {
-      network.remove();
+      unsubscribe();
       appState.remove();
     };
   }, [signedIn, endSession]);

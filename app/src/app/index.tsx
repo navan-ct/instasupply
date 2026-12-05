@@ -20,14 +20,16 @@ export default function LaunchScreen() {
     void SplashScreen.hideAsync();
   }, []);
 
+  // The progress indicator appears only if the checks take longer than a moment.
+  const checking = state.status === 'checking';
   useEffect(() => {
-    if (state.status !== 'checking') {
-      setShowProgress(false);
-      return;
-    }
+    if (!checking) return;
     const timer = setTimeout(() => setShowProgress(true), PROGRESS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [state.status]);
+    return () => {
+      clearTimeout(timer);
+      setShowProgress(false);
+    };
+  }, [checking]);
 
   const error = state.status === 'launchError' ? state.reason : null;
 
@@ -43,7 +45,7 @@ export default function LaunchScreen() {
         {error === 'offline' ? (
           <View style={styles.message} accessibilityLiveRegion="polite">
             <Text variant="heading" align="center">
-              You're offline
+              {"You're offline"}
             </Text>
             <Text variant="body" color={colors.textSecondary} align="center">
               Connect to the internet to continue.
@@ -55,7 +57,7 @@ export default function LaunchScreen() {
         {error === 'profile' ? (
           <View style={styles.message} accessibilityLiveRegion="polite">
             <Text variant="heading" align="center">
-              We couldn't load your account
+              {"We couldn't load your account"}
             </Text>
             <Text variant="body" color={colors.textSecondary} align="center">
               Something went wrong on our end. Please try again.
